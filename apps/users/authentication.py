@@ -15,10 +15,12 @@ class CookieJWTAuthentication(JWTAuthentication):
             return header_auth
         
         # If no header auth, try cookie auth
-        raw_token = (
-            request.COOKIES.get('access_token') or
-            request.COOKIES.get('admin_access_token')
-        )
+        # One browser can hold a user and an admin session at once; admin
+        # endpoints must act as the admin, everything else as the user.
+        names = ('access_token', 'admin_access_token')
+        if request.path.startswith('/api/admin/'):
+            names = names[::-1]
+        raw_token = next((request.COOKIES[n] for n in names if request.COOKIES.get(n)), None)
         if raw_token is None:
             logger.info("No access_token or admin_access_token cookie found")
             return None

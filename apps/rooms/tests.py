@@ -252,3 +252,19 @@ class RoomSizeRuleTests(TestCase):
                 form = cls(room, data={'max_participants': size}, partial=True,
                            context={'request': SimpleNamespace(user=host)})
                 self.assertEqual(form.is_valid(), ok, f'{cls.__name__} {size}')
+
+
+class DualSessionCookieTests(TestCase):
+    """A browser signed in as a user and as an admin uses the right one per area."""
+
+    def test_admin_paths_prefer_admin_cookie(self):
+        from rest_framework_simplejwt.tokens import AccessToken
+        U = get_user_model()
+        member = U.objects.create_user(email='m@x.test', username='m', password='x', is_verified=True)
+        boss = U.objects.create_superuser(email='b@x.test', username='b', password='x')
+        self.client.cookies['access_token'] = str(AccessToken.for_user(member))
+        self.client.cookies['admin_access_token'] = str(AccessToken.for_user(boss))
+        self.assertEqual(self.client.get('/api/admin/stats/').status_code, 200)
+        me = self.client.get('/api/users/current-user/')
+        self.assertEqual(me.status_code, 200)
+        self.assertEqual(me.json()['user']['username'], 'm')
