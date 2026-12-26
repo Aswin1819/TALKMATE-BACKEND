@@ -257,7 +257,7 @@ class IceServersView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response({'ice_servers': services.ice_servers()})
+        return Response({'ice_servers': services.ice_servers(request.user.id)})
 
 
 class TagViewSet(viewsets.ModelViewSet):

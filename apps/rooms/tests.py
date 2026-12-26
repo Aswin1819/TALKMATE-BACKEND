@@ -268,3 +268,34 @@ class DualSessionCookieTests(TestCase):
         me = self.client.get('/api/users/current-user/')
         self.assertEqual(me.status_code, 200)
         self.assertEqual(me.json()['user']['username'], 'm')
+
+
+class TurnCredentialTests(TestCase):
+    """ICE servers handed to browsers, including coturn-style expiring TURN logins."""
+
+    @override_settings(TURN_URL='turn:t.test:3478?transport=udp,turns:t.test:443?transport=tcp',
+                       TURN_SECRET='s3cret', TURN_TTL=600, STUN_URLS=['stun:s.test:3478'])
+    def test_secret_gives_each_user_an_expiring_login(self):
+        import base64, hashlib, hmac, time
+        from apps.rooms import services
+        servers = services.ice_servers(42)
+        self.assertEqual(servers[0], {'urls': ['stun:s.test:3478']})
+        turn = servers[1]
+        self.assertEqual(turn['urls'], ['turn:t.test:3478?transport=udp', 'turns:t.test:443?transport=tcp'])
+        expiry, user = turn['username'].split(':')
+        self.assertEqual(user, '42')
+        self.assertAlmostEqual(int(expiry), time.time() + 600, delta=5)
+        # What coturn (static-auth-secret) and scripts/turn-server.mjs recompute:
+        want = base64.b64encode(hmac.new(b's3cret', turn['username'].encode(), hashlib.sha1).digest()).decode()
+        self.assertEqual(turn['credential'], want)
+        self.assertNotEqual(services.ice_servers(43)[1]['credential'], want)
+
+    @override_settings(TURN_URL='turn:t.test:3478', TURN_SECRET='', TURN_USERNAME='u', TURN_CREDENTIAL='p')
+    def test_fixed_login_when_no_secret(self):
+        from apps.rooms import services
+        self.assertEqual(services.ice_servers(1)[-1], {'urls': ['turn:t.test:3478'], 'username': 'u', 'credential': 'p'})
+
+    @override_settings(TURN_URL='', TURN_SECRET='s3cret')
+    def test_no_turn_without_url(self):
+        from apps.rooms import services
+        self.assertTrue(all('username' not in s for s in services.ice_servers(1)))

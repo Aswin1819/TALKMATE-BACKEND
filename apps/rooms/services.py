@@ -4,6 +4,10 @@ All functions here are synchronous and touch the database; the consumer
 wraps them with ``database_sync_to_async``.
 """
 
+import base64
+import hashlib
+import hmac
+import time
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -23,14 +27,27 @@ class Admission:
     reason: str = ''
 
 
-def ice_servers():
+def turn_credentials(user_id, now=None):
+    """Short-lived TURN login in coturn's ``use-auth-secret`` format.
+
+    The TURN server recomputes the password from the shared secret, so
+    nothing is stored and a leaked login stops working at its expiry.
+    """
+    expiry = int((now or time.time()) + settings.TURN_TTL)
+    username = f'{expiry}:{user_id}'
+    digest = hmac.new(settings.TURN_SECRET.encode(), username.encode(), hashlib.sha1).digest()
+    return username, base64.b64encode(digest).decode()
+
+
+def ice_servers(user_id=None):
     servers = [{'urls': list(settings.STUN_URLS)}] if settings.STUN_URLS else []
-    if settings.TURN_URL:
-        servers.append({
-            'urls': [u.strip() for u in settings.TURN_URL.split(',') if u.strip()],
-            'username': settings.TURN_USERNAME,
-            'credential': settings.TURN_CREDENTIAL,
-        })
+    turn_urls = [u.strip() for u in settings.TURN_URL.split(',') if u.strip()]
+    if turn_urls and settings.TURN_SECRET and user_id is not None:
+        username, credential = turn_credentials(user_id)
+        servers.append({'urls': turn_urls, 'username': username, 'credential': credential})
+    elif turn_urls and settings.TURN_USERNAME:
+        servers.append({'urls': turn_urls, 'username': settings.TURN_USERNAME,
+                        'credential': settings.TURN_CREDENTIAL})
     return servers
 
 
