@@ -37,6 +37,32 @@ apps/moderation/   admin API (app label kept as "adminapp" for migrations)
 | `chat {message}` | `media`, `hand`, `chat`, `reaction`, `screen` |
 | `reaction {emoji}`, `screen {sharing}`, `ping` | `room_ended`, `replaced`, `error {code}` |
 
+## Calls across networks (TURN)
+
+Calls connect peer to peer. When two people can't reach each other directly
+(mobile data, office firewalls, strict NATs), media goes through a TURN relay.
+The backend gives each user a TURN login that expires after `TURN_TTL`
+seconds, in coturn's `use-auth-secret` format, through the room `welcome`
+message and `GET /api/rooms/ice-servers/`.
+
+**Local:** run `npm run turn` in the frontend repo, then in `.env`:
+
+```
+TURN_URL=turn:127.0.0.1:3478?transport=udp
+TURN_SECRET=parley-local-turn-secret
+```
+
+Chrome ignores loopback TURN addresses, so for a real relayed call start the
+relay on your Wi-Fi address and use that IP in `TURN_URL`:
+
+```powershell
+$env:TURN_HOST="192.168.1.20"; npm run turn
+```
+
+**Production:** run coturn with `deploy/coturn/turnserver.conf` and set
+`TURN_URL` to its udp, tcp and `turns:...:443` addresses and `TURN_SECRET` to
+its `static-auth-secret`.
+
 ## Tests
 
 ```powershell

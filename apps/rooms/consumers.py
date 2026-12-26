@@ -98,7 +98,7 @@ class RoomConsumer(AsyncWebsocketConsumer):
             'type': 'welcome',
             'self': me,
             'participants': participants,
-            'ice_servers': services.ice_servers(),
+            'ice_servers': services.ice_servers(self.user.id),
         }))
         await self._broadcast('peer_joined', participant=me, exclude=self.channel_name)
 

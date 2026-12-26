@@ -223,7 +223,13 @@ STUN_URLS = config('STUN_URLS', default='stun:stun.l.google.com:19302,stun:stun1
 # Seconds a dropped participant keeps their seat/host role before it is released.
 ROOM_RECONNECT_GRACE = config('ROOM_RECONNECT_GRACE', default=20, cast=int)
 
+# TURN relays media when two people cannot connect directly (mobile data,
+# office firewalls). Prefer TURN_SECRET: each user gets a login that expires
+# after TURN_TTL seconds (coturn `use-auth-secret`). TURN_USERNAME and
+# TURN_CREDENTIAL are a fixed login for servers without that mode.
 TURN_URL = config('TURN_URL', default='')
+TURN_SECRET = config('TURN_SECRET', default='')
+TURN_TTL = config('TURN_TTL', default=12 * 3600, cast=int)
 TURN_USERNAME = config('TURN_USERNAME', default='')
 TURN_CREDENTIAL = config('TURN_CREDENTIAL', default='')
 
